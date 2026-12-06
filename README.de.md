@@ -6,7 +6,7 @@
 
 ARQUILO bearbeitet Aufgaben aus einer Markdown-Liste in einem Projekt-Workspace. Auf Produktions- und Korrekturschritte folgt ein separater Review gegen den ursprünglichen Auftrag. Der Controller entscheidet über Abnahme, Korrektur, Zerlegung verbleibender Arbeit oder Stopp. Ergebnisdateien, Reviews und Ausführungsprotokolle bleiben nachvollziehbar. Ein Modell-PASS ist keine Garantie für inhaltliche Richtigkeit.
 
-**Laufzeitversion: 0.10.0 — öffentliche Vorschau.** Diese Version ergänzt Claude Code als alternativen Unterbau, trennt fachliche Abnahme von Git-Veröffentlichung und enthält vier konsolidierte Handbücher. Codex bleibt der Standard. Siehe [Releasebasis und verbleibende Grenzen](docs/integration-status.md).
+**Laufzeitversion: 0.10.0 — öffentliche Vorschau.** Die veröffentlichte Version ergänzt Claude Code als alternativen Unterbau, trennt fachliche Abnahme von Git-Veröffentlichung und enthält vier konsolidierte Handbücher. Codex bleibt der Standard. Siehe [Releasebasis und verbleibende Grenzen](docs/integration-status.md).
 
 ## Das passende Handbuch
 
@@ -20,7 +20,7 @@ Die Handbücher sind die maßgeblichen Anleitungen. Die [Dokumentationsübersich
 
 ## Voraussetzungen und erster Check
 
-Der Kern benötigt Python 3.11+ mit Standardbibliothek und eine separat installierte, angemeldete Agenten-CLI. Standard ist `--backend codex`; `--backend claude-code` verwendet Claude Code für den gesamten Lauf einschließlich Review und Decide, ohne Codex-Installation oder Fallback. Trenne ARQUILO-Installation, Hostprogramme, Projekt-Workspace und privaten Steuerzustand. Agenten-/Git-Programme und ihre tatsächlichen ausführbaren Ziele müssen außerhalb der von Aufgaben beschreibbaren Workspaces liegen. Provider und Anmeldung bleiben bei der gewählten Laufzeit; Zugangsdaten gehören nicht in Aufgabenlisten. Git wird nur für Git-basierte Installation/Updates oder ausdrücklich aktivierte Veröffentlichung benötigt.
+Der Kern benötigt Python 3.11+ mit Standardbibliothek und eine separat installierte, angemeldete Agenten-CLI. Zur Auswahl stehen `--backend codex` (Standard), `--backend claude-code` und `--backend freehand`. Die Wahl gilt für alle Phasen einschließlich Review und Decide. Trenne ARQUILO-Installation, Hostprogramme, Projekt-Workspace und privaten Steuerzustand. Agenten-/Git-Programme und ihre tatsächlichen ausführbaren Ziele müssen außerhalb der von Aufgaben beschreibbaren Workspaces liegen. Provider und Anmeldung bleiben bei der gewählten Laufzeit; Zugangsdaten gehören nicht in Aufgabenlisten. Git wird nur für Git-basierte Installation/Updates oder ausdrücklich aktivierte Veröffentlichung benötigt.
 
 Aus einem vollständigen Checkout oder entpackten Runtime-ZIP kannst du ohne Modellaufruf Version und Hilfe anzeigen:
 
@@ -30,6 +30,18 @@ python3 -B arquilo.py tasklist run --help
 ```
 
 Unter nativem Windows verwende deinen installierten Interpreter, beispielsweise `py -3.11 -B .\arquilo.py`. In WSL gelten Linux-Python und Linux-Pfade. Führe vor produktiver Arbeit die [erste sichere Vorschau](docs/guides/user-guide.de.md#preview) aus. Das Handbuch verwendet isolierte Beispieldaten und ein endliches Aufrufbudget. Echte Modellaufrufe können gemäß deiner Providervereinbarung Kosten verursachen.
+
+### Microsoft Freehand
+
+Installiere Freehand 0.1.2 unter macOS, Linux oder WSL2 und starte Docker lokal (Engine und CLI ab Version 25). Das Image stellt Bash und die Werkzeuge für Aufgaben und Reviews bereit. Ersetze in den letzten beiden Befehlen die Beispielpfade. Der Doctor prüft die Installation lokal. Der letzte Befehl bearbeitet und prüft die Aufgaben mit deinem konfigurierten Modell.
+
+```sh
+uv tool install freehand-ai==0.1.2
+freehand login
+docker pull python:3.11-slim
+python3 -B arquilo.py doctor --backend freehand --workdir /path/to/project
+python3 -B arquilo.py tasklist run --backend freehand --workdir /path/to/project --todo-file /path/to/project/tasks.md --max-calls 12
+```
 
 ## Betriebsgrenzen
 

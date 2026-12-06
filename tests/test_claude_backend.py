@@ -432,7 +432,7 @@ class TransportTests(Fixture):
                 self.assertEqual(out.execution.status,ExecutionStatus.FAILED,str(out.execution))
 
     def test_archive_failure_prevents_success(self):
-        with patch.object(ct,'atomic_write_text',side_effect=OSError('fixture disk full')):
+        with patch('native_transport.atomic_write_text', side_effect=OSError('fixture disk full')):
             out=ct.execute(self.request())
         self.assertEqual(out.execution.status,ExecutionStatus.FAILED)
         self.assertEqual(out.execution.failure.code,'claude_archive_failed')

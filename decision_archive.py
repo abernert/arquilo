@@ -45,6 +45,21 @@ def initial_manifest(request, settings, *, decision_id: str, number: int,
     """Only deliberately selected, non-secret host settings are recorded."""
     from agent_types import TransportTimeouts
 
+    configuration_policy = "inherit-trusted-host"
+    if settings.backend == "codex":
+        policy_args = codex_policy.decision_arguments(
+            network_access=False, config_profile=settings.config_profile, extra_args=())
+        auth = "Codex configuration/CODEX_HOME inherited; credentials not read or copied"
+    elif settings.backend == "claude-code":
+        policy_args = ["--tools", "", "--permission-mode", "dontAsk", "--safe-mode", "--strict-mcp-config"]
+        auth = "Claude user authentication/provider environment inherited; no Codex configuration"
+    else:
+        from freehand_decision import CONFIGURATION_POLICY
+        configuration_policy = CONFIGURATION_POLICY
+        # Freehand has no CLI sandbox switches. The adapter enforces the role separately.
+        policy_args = []
+        auth = "Freehand provider authentication"
+
     return {
         "schema_version": "arquilo.decision_attempt.v2",
         "identity": {"run_id": request.run_id, "task_id": request.task_id,
@@ -57,20 +72,17 @@ def initial_manifest(request, settings, *, decision_id: str, number: int,
                   "policy": "only decision_invalid_response after successful execution; at most one replay"},
         "settings": {
             "backend": settings.backend,
-            "response_source": "native_terminal_result" if settings.backend == "claude-code" else "cli_owned_file",
+            "response_source": "cli_owned_file" if settings.backend == "codex" else "native_terminal_result",
             "model": request.model, "reasoning_effort": request.reasoning_effort,
             "max_input_bytes": request.max_input_bytes,
             "timeouts": asdict(settings.timeouts or TransportTimeouts(total=120)),
             "sandbox": "read-only", "network_access": False,
             "model_provider": settings.model_provider, "config_profile": settings.config_profile,
-            "configuration_policy": "inherit-trusted-host",
+            "configuration_policy": configuration_policy,
             "enforced_cli_arguments": None,
-            "requested_policy_arguments": (codex_policy.decision_arguments(
-                network_access=False, config_profile=settings.config_profile, extra_args=())
-                if settings.backend == "codex" else ["--tools", "", "--permission-mode", "dontAsk", "--safe-mode", "--strict-mcp-config"]),
+            "requested_policy_arguments": policy_args,
             "environment": "trusted host environment inherited; values are not archived",
-            "auth": ("Codex configuration/CODEX_HOME inherited; credentials not read or copied" if settings.backend == "codex"
-                     else "Claude user authentication/provider environment inherited; no Codex configuration"),
+            "auth": auth,
         },
         "cli_version": None, "cwd": None,
         "cleanup_policy": "retain workdir; explicit cleanup only after all attempts are archived",

@@ -14,7 +14,7 @@ Dieses Handbuch richtet sich an Menschen, die ARQUILO verwenden und nicht seinen
 <a id="purpose"></a>
 ## 1. Was ARQUILO macht
 
-ARQUILO macht aus einer Markdown-Aufgabenliste modellgestützte Bearbeitung, gesonderte Reviews und gegebenenfalls Korrekturen. Eine separat installierte Agenten-CLI stellt Modellverbindung und Werkzeuge bereit: standardmäßig Codex, alternativ Claude Code mit `--backend claude-code`. ARQUILO steuert den Ablauf und entscheidet über die Abschlussbedingungen. Das gewählte Backend gilt für Produktion, Korrektur, Review, Parent-Review und Decide im gesamten Lauf; ein automatischer Backend-Fallback findet nicht statt.
+ARQUILO macht aus einer Markdown-Aufgabenliste modellgestützte Bearbeitung, gesonderte Reviews und gegebenenfalls Korrekturen. Eine separat installierte Agenten-CLI stellt Modellverbindung und Werkzeuge bereit: standardmäßig Codex, alternativ Claude Code mit `--backend claude-code` oder Microsoft Freehand mit `--backend freehand`. ARQUILO steuert den Ablauf und entscheidet über die Abschlussbedingungen. Das gewählte Backend gilt für Produktion, Korrektur, Review, Parent-Review und Decide im gesamten Lauf; ein automatischer Backend-Fallback findet nicht statt.
 
 Gute Einstiegsaufgaben sind eine quellengebundene Zusammenfassung, eine kleine Codeänderung oder eine klar abgegrenzte Analyse. Jede Aufgabe braucht ein sichtbares Ergebnis und prüfbare Abnahmekriterien. „Verbessere dieses Projekt“ ist für den ersten Lauf zu unbestimmt.
 
@@ -70,7 +70,7 @@ Für die normale Codex-Anmeldung dient bei Bedarf `codex login`. Dein Unternehme
 
 ### Werkzeuge außerhalb des Arbeitsbereichs installieren
 
-ARQUILO startet für seine Arbeit vertrauenswürdige Programme des Rechners. Installiere **Codex oder Claude Code sowie Git außerhalb der Verzeichnisse, die eine Aufgabe verändern kann**, einschließlich ihrer Unterarbeitsbereiche. Andernfalls könnte ein Agent im Projekt ein Programm austauschen und den Controller dazu bringen, diese Ersatzdatei auszuführen. Der Installationsort ist deshalb eine Voraussetzung, kein zusätzlicher Aufrufparameter.
+ARQUILO startet für seine Arbeit vertrauenswürdige Programme des Rechners. Installiere **die gewählte CLI sowie Git außerhalb der Verzeichnisse, die eine Aufgabe verändern kann**, einschließlich ihrer Unterarbeitsbereiche. Andernfalls könnte ein Agent im Projekt ein Programm austauschen und den Controller dazu bringen, diese Ersatzdatei auszuführen. Der Installationsort ist deshalb eine Voraussetzung, kein zusätzlicher Aufrufparameter.
 
 Trenne drei Orte: die ARQUILO-Installation, den Projekt-Workspace mit Eingaben und Ergebnissen sowie den privaten Controller-Zustand. Eine benutzerspezifische Codex-Installation in `~/.local/bin` kann beispielsweise ein Projekt unter `~/projects/bericht` bearbeiten; innerhalb dieses Projekts darf sie nicht liegen. Verwende in `PATH` einen absoluten vertrauenswürdigen Verzeichnispfad. ARQUILO prüft die ausführbare Datei einschließlich möglicher Symlink-Ziele vor dem Start; der normale Aufruf über den Programmnamen bleibt gleich. Wähle mit `--workdir` ein Projektverzeichnis, nicht das gesamte Home-Verzeichnis.
 
@@ -98,6 +98,37 @@ python3 -B arquilo.py tasklist run --backend claude-code --workdir /path/to/proj
 ```
 
 Der Claude-Adapter akzeptiert `--mcp none` und `--review-mcp none`; **benannte MCP-Server sind nicht unterstützt**, und auch bei weggelassener Option werden keine nativen MCPs aktiviert. Explizite ARQUILO-Skills binden Text und Hashes; native Claude-Skills, Plugins und Subagenten werden nicht aktiviert. Der Reviewer darf Read/Glob/Grep verwenden, hat aber **keine Bash- oder Schreibwerkzeuge**. Produktion/Korrektur muss deshalb die Nachweise ausgeführter Tests erzeugen. `--agent`/`CFG agent` und Codex-Provider-/Profil-Overrides werden für Claude nicht unterstützt. Die reine Review-Wiederaufnahme nach Reconnect bleibt Codex-spezifisch. Genaue Berechtigungen und Protokollkompatibilität stehen in der [Claude-Qualifikation](../claude-code-backend.md).
+
+### Microsoft Freehand verwenden
+
+Führe die Befehle in derselben macOS-, Linux- oder WSL2-Umgebung wie ARQUILO aus. Sie setzen `uv` im PATH und eine lokal laufende Docker Engine samt CLI ab Version 25 mit Zugriff auf das Projektverzeichnis voraus. [uv installieren](https://docs.astral.sh/uv/getting-started/installation/) · [Docker installieren](https://docs.docker.com/get-started/get-docker/)
+
+Installiere die getestete CLI-Version, melde dich mit deinem Provider an und lade einmalig das Image für die Werkzeuge.
+
+<!-- example: freehand-setup -->
+```sh
+uv tool install freehand-ai==0.1.2
+freehand login
+docker pull python:3.11-slim
+```
+
+Prüfe die Installation und das lokale Image ohne Modellaufruf. Ersetze die Beispielpfade durch deine Projektpfade.
+
+<!-- example: freehand-doctor -->
+```sh
+python3 -B arquilo.py doctor --backend freehand --workdir /path/to/project
+```
+
+Starte die Aufgabenliste mit Freehand für Bearbeitung, Korrekturen, Reviews und Decide. Dieser Aufruf nutzt deinen Providerzugang.
+
+<!-- example: freehand-run -->
+```sh
+python3 -B arquilo.py tasklist run --backend freehand --workdir /path/to/project --todo-file /path/to/project/tasks.md --max-calls 12
+```
+
+Falls du in Freehand bereits Hooks, MCP-Server, Skills oder globale Anweisungen verwendest, setze vor der Anmeldung `export FREEHAND_HOME="$HOME/.freehand-arquilo"`. Verwende diese Einstellung auch beim Aufruf von ARQUILO.
+
+Bei der Bearbeitung darf Freehand ins eingebundene Projektverzeichnis schreiben, beim Review nur lesen. Decide erhält seine Eingabe vom Controller und hat keinen Zugriff auf eine Projekt-Shell. Benötigt die Aufgabe Compiler, Pakete oder weitere Werkzeuge, stelle ein lokales Docker-Image mit /bin/bash, `sleep infinity` und diesen Werkzeugen bereit und setze `ARQUILO_FREEHAND_IMAGE` auf dessen Namen. [Freehand-Projekt und Anmeldung](https://github.com/microsoft/FreeHand/tree/v0.1.2) · [Backend-Konfiguration](operator-guide.en.md#backends)
 
 <a id="preview"></a>
 ## 4. Die erste sichere Vorschau
@@ -235,12 +266,12 @@ Die Optionen des Aufgabenläufers stehen **nach `tasklist run`**. Die folgende T
 
 | Parameter | Verwendung | Standard / wichtige Regel |
 | --- | --- | --- |
-| `--backend codex/claude-code` | Agenten-CLI für alle Phasen des Laufs auswählen. | `codex`; kein automatischer Fallback oder gemischtes Review-Backend. |
+| `--backend codex/claude-code/freehand` | Agenten-CLI für alle Phasen des Laufs auswählen. | `codex`; kein automatischer Fallback oder gemischtes Review-Backend. |
 | `--todo-file DATEI` | Arbeitskopie der Aufgabenliste auswählen. | Für einen echten Aufgabenlauf erforderlich; beim Fortsetzen denselben Pfad verwenden. |
 | `--workdir VERZEICHNIS` | Projekt-Workspace festlegen. | Ohne Angabe: Verzeichnis der Aufgabenliste. |
 | `--todo-template DATEI` | Eine Vorlage kopieren, wenn die Arbeitsliste noch fehlt. | Aus; bestehende Listen werden nie ersetzt. Ausdrückliches Kopieren erfolgt auch im Dry-run. |
 | `--model MODELL_ID` | Modell oder Deployment für den Lauf wählen. | Ohne Angabe geerbt; die Kennung muss beim eigenen Provider verfügbar sein. |
-| `--reasoning-effort STUFE` | Reasoning-Aufwand anfordern. | Ohne Angabe geerbt. Codex: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; Claude: `low`, `medium`, `high`, `xhigh`, `max`. Das Modell muss den Wert unterstützen. |
+| `--reasoning-effort STUFE` | Reasoning-Aufwand anfordern. | Ohne Angabe geerbt. Codex: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; Claude/Freehand: `low`, `medium`, `high`, `xhigh`, `max`. Das Modell muss den Wert unterstützen. |
 | `--agent PROFIL` | Ein vorhandenes natives Codex-Profil auswählen. | Kein laufweiter Override; `CFG agent` einer Aufgabe kann ihn überschreiben. Kein Agententeam. |
 | `--prompt-config default/de/en/DATEI` | Eingebaute Texte oder einen vollständigen eigenen TOML-Katalog wählen. | `default`; eigene Aufgaben und Ergebnissprache bleiben davon getrennt. |
 | `--max-calls N` | Aufrufversuche je oberstem Aufgabenbaum begrenzen. | **0 = unbegrenzt**; für einen begrenzten Versuch einen positiven Wert verwenden. |
@@ -252,7 +283,7 @@ Die Optionen des Aufgabenläufers stehen **nach `tasklist run`**. Die folgende T
 | `--logs-in-workdir` | Sichtbare Diagnoseprotokolle im Workspace ablegen. | Aus; der maßgebliche Steuerzustand bleibt immer extern. |
 | `--state-dir VERZEICHNIS` | Privaten externen Zustandsordner auswählen. | Plattformstandard; über Neustarts hinweg beibehalten. |
 | `--network-access` | Shell-Netzwerkzugriff in der Sandbox freigeben. | Aus; Providerkommunikation, MCP und Websuche sind getrennte Wege. |
-| `--mcp NAMEN/none` | Explizite MCP-Serverauswahl begrenzen. | Codex erbt bei Weglassen; Namen müssen konfiguriert sein. Claude erlaubt nur none/Weglassen. |
+| `--mcp NAMEN/none` | Explizite MCP-Serverauswahl begrenzen. | Codex erbt bei Weglassen; Namen müssen konfiguriert sein. Claude und Freehand erlauben nur none/Weglassen. |
 | `--review-mcp NAMEN/none` | Eine Teilmenge für den Reviewer festlegen. | Bei explizitem `--mcp` standardmäßig none; externe Leserechte brauchen serverseitige Begrenzung. |
 | `--skills NAMEN/none` / `--skill-dir VERZEICHNIS` | Verfahrensanweisungen binden und gegebenenfalls Suchwurzeln wählen. | Keine explizite Bindung; Suchwurzeln mehrfach angebbar. |
 | `--runtime-profile DATEI` | Freigegebene Domänenregeln und optionalen Host-Preflight laden. | Keines; vorher prüfen, weil Preflight Programme auf dem Rechner ausführen kann. |
@@ -278,8 +309,8 @@ Reasoning-Aufwand ist eine Anforderung an das Modell beziehungsweise den Provide
 
 | Einstellung | Wirksame Reihenfolge |
 | --- | --- |
-| Modell | `--model` → Backend-Umgebung (`ARQUILO_CODEX_MODEL` oder `ARQUILO_CLAUDE_CODE_MODEL`) → Aufgaben-`CFG model` → native Konfiguration dieser Laufzeit. |
-| Reasoning-Aufwand | `--reasoning-effort` → `ARQUILO_CODEX_REASONING_EFFORT` oder `ARQUILO_CLAUDE_CODE_REASONING_EFFORT` → native Konfiguration. Kein Aufgaben-`CFG reasoning_effort`. Codex-Modell-/Effort-Einstellungen konfigurieren Claude nicht. |
+| Modell | `--model` → Backend-Umgebung (`ARQUILO_CODEX_MODEL`, `ARQUILO_CLAUDE_CODE_MODEL` oder `ARQUILO_FREEHAND_MODEL`) → Aufgaben-`CFG model` → native Konfiguration dieser Laufzeit. |
+| Reasoning-Aufwand | `--reasoning-effort` → `ARQUILO_CODEX_REASONING_EFFORT`, `ARQUILO_CLAUDE_CODE_REASONING_EFFORT` oder `ARQUILO_FREEHAND_REASONING_EFFORT` → native Konfiguration. Kein Aufgaben-`CFG reasoning_effort`. Jedes Backend liest seine eigenen Vorgaben. |
 | Natives Profil (nur Codex) | `CFG agent` der Aufgabe → laufweites `--agent` → native Standardkonfiguration. |
 | Eingebaute Prompttexte | Explizites `--prompt-config` oder `default`; keine automatische Suche nach einem Projektkatalog. |
 | Domänenregeln | `--runtime-profile` → `ARQUILO_RUNTIME_PROFILE`; getrennt vom nativen Profil und Promptkatalog. |

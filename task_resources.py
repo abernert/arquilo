@@ -163,7 +163,7 @@ def resolve_task_resources(text: str, identifier: str, *, mcp=None, review_mcp=N
 
 def add_resource_arguments(parser, *, skill_dirs: bool = True) -> None:
     parser.add_argument("--mcp", type=selection, default=None, metavar="NAME[,NAME]|none",
-                        help="Exclusive MCP selection and ceiling; omitted inherits Codex configuration. Claude Code supports none only.")
+                        help="Exclusive MCP selection and ceiling; omitted inherits Codex configuration. Claude Code and Freehand support none only.")
     parser.add_argument("--review-mcp", type=selection, default=None, metavar="NAME[,NAME]|none",
                         help="MCP subset for review; explicit --mcp defaults review to none. Not a remote read-only guarantee.")
     parser.add_argument("--skills", type=selection, default=None, metavar="NAME[,NAME]|none",
@@ -195,11 +195,10 @@ class SkillCatalog:
         home = Path(env.get("USERPROFILE" if os.name == "nt" else "HOME", str(Path.home())))
         if roots:
             choices = list(roots)
-        elif backend == "claude-code":
-            # Explicit instruction snapshots only: never inspect CODEX_HOME or
-            # enable Claude's native skill/tool discovery.
-            choices = [workdir / ".agents/skills", home / ".agents/skills",
-                       workdir / ".claude/skills", home / ".claude/skills"]
+        elif backend in {"claude-code", "freehand"}:
+            # ARQUILO snapshots the selected instructions independently of native discovery.
+            native = ".claude/skills" if backend == "claude-code" else ".freehand/skills"
+            choices = [workdir / ".agents/skills", home / ".agents/skills", workdir / native, home / native]
         else:
             codex_home = Path(env.get("CODEX_HOME", str(home / ".codex")))
             choices = [workdir / ".agents/skills", home / ".agents/skills", codex_home / "skills"]

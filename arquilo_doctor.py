@@ -31,10 +31,10 @@ PROBE_TIMEOUT_SECONDS = 10
 DECIDE_TIMEOUT_SECONDS = 120
 
 
-def _decision_probe(*, workspace: Path, launcher: CodexLauncher, env: Mapping[str, str],
+def _decision_probe(*, workspace: Path, launcher: CodexLauncher | str, env: Mapping[str, str],
                     model: str | None, reasoning_effort: str | None, timeout: float,
                     model_provider: str | None = None, config_profile: str | None = None,
-                    prompt_config: PromptConfig | None = None) -> dict:
+                    prompt_config: PromptConfig | None = None, backend: str = "codex") -> dict:
     """One public Decide call with normal isolation, validation and full logs.
 
     A valid but wrong choice is a failed smoke test. Never retry, weaken the
@@ -55,9 +55,10 @@ def _decision_probe(*, workspace: Path, launcher: CodexLauncher, env: Mapping[st
             model=model, reasoning_effort=reasoning_effort,
         )
         settings = decide.DecisionExecSettings(
-            project_root=workspace, env=env,
+            project_root=workspace, env=env, backend=backend,
             model_provider=model_provider, config_profile=config_profile,
-            log_root=workspace / ".codex_runs" / "arquilo_doctor", launcher=launcher.source,
+            log_root=workspace / agent_backend.logs_name(backend) / "arquilo_doctor",
+            launcher=launcher if isinstance(launcher, str) else launcher.source,
             timeouts=TransportTimeouts(total=timeout), max_attempts=1,
             process_stop_path=workspace / "process_stop",
         )
@@ -71,7 +72,11 @@ def _decision_probe(*, workspace: Path, launcher: CodexLauncher, env: Mapping[st
         probe["reasoning_effort"] = reasoning_effort
         probe["model_provider"] = model_provider
         probe["config_profile"] = config_profile
-        probe["configuration_policy"] = "inherit-trusted-host"
+        if backend == "freehand":
+            from freehand_decision import CONFIGURATION_POLICY
+            probe["configuration_policy"] = CONFIGURATION_POLICY
+        else:
+            probe["configuration_policy"] = "inherit-trusted-host"
         probe["model_calls"] = sum(
             row.attempt is not None and "launcher" in row.attempt.result.trace.capture
             for row in call.attempts
@@ -113,6 +118,49 @@ def _probe(name: str, launcher: CodexLauncher, *, cwd: Path, env: Mapping[str, s
     return record, ""
 
 
+def _freehand_report(*, workdir, todo_file, env, check_decide, model,
+                     reasoning_effort, decide_timeout, prompts) -> dict:
+    from freehand_transport import probe_cli
+
+    environment = dict(os.environ if env is None else env)
+    todo = Path(todo_file).expanduser().resolve() if todo_file is not None else None
+    workspace = Path(workdir or (todo.parent if todo else Path.cwd())).expanduser().resolve()
+    report = {
+        "backend": "freehand", "schema_version": "arquilo.freehand.doctor.v1",
+        "status": "FAIL", "checks_status": "FAIL", "model_calls": 0,
+        "arquilo_version": (Path(__file__).parent / "VERSION").read_text(encoding="utf-8").strip(),
+        "paths": {"workdir": str(workspace), "runner_state_root": str(default_state_root())},
+        "checks": [], "probes": [], "exec_flags": {}, "launcher": None, "freehand_version": None,
+        "prompt_config": prompts.metadata(), "decision_probe": {"status": "NOT_RUN", "requested": check_decide},
+        "not_verified": ["Production and review model behavior"],
+    }
+    if not workspace.is_dir() or (todo is not None and not todo.is_file()):
+        report["checks"].append({"name": "paths", "status": "FAIL", "detail": "Workspace or task file missing"})
+        return report
+    probe = probe_cli(cwd=workspace, env=environment, require_effort=reasoning_effort is not None)
+    report.update(freehand_version=probe.get("version"), launcher=probe.get("launcher"),
+                  probes=probe["probes"], exec_flags=probe["flags"])
+    report["checks"].append({"name": "freehand_cli", "status": probe["status"],
+                             "detail": probe.get("detail", "Freehand headless CLI and execution prerequisites")})
+    if probe["status"] != "PASS":
+        return report
+    if check_decide:
+        decision = _decision_probe(
+            workspace=workspace, launcher=report["launcher"]["source"], env=environment,
+            model=model, reasoning_effort=reasoning_effort, timeout=decide_timeout,
+            prompt_config=prompts, backend="freehand",
+        )
+        report["decision_probe"] = decision | {"requested": True}
+        report["model_calls"] = decision["model_calls"]
+        report["checks"].append({"name": "decide", "status": decision["status"], "detail": decision["detail"]})
+        if decision["status"] != "PASS":
+            return report
+    else:
+        report["not_verified"].append("Freehand authentication and model access")
+    report.update(status="QUALIFIED", checks_status="PASS")
+    return report
+
+
 def collect_report(*, workdir: Path | None = None, todo_file: Path | None = None,
                    env: Mapping[str, str] | None = None, check_decide: bool = False,
                    model: str | None = None, reasoning_effort: str | None = None,
@@ -138,6 +186,9 @@ def collect_report(*, workdir: Path | None = None, todo_file: Path | None = None
                              or decide_timeout != DECIDE_TIMEOUT_SECONDS):
         raise ValueError("Decide-Optionen benötigen --check-decide.")
     agent_backend.validate_options(backend, model_provider=model_provider, config_profile=config_profile)
+    if backend == "freehand":
+        return _freehand_report(workdir=workdir, todo_file=todo_file, env=env, check_decide=check_decide,
+            model=model, reasoning_effort=reasoning_effort, decide_timeout=decide_timeout, prompts=prompts)
     if backend == "claude-code":
         from claude_doctor import collect_report as claude_report
         return claude_report(workdir=workdir, todo_file=todo_file, env=env, check_decide=check_decide,
@@ -268,19 +319,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("Modell-, Provider-, Profil-, Effort- und Timeout-Overrides benötigen --check-decide.")
     if args.decide_timeout is not None and (not math.isfinite(args.decide_timeout) or args.decide_timeout <= 0):
         parser.error("--decide-timeout muss eine endliche positive Sekundenzahl sein.")
-    report = collect_report(backend=args.backend, workdir=args.workdir, todo_file=args.todo_file, check_decide=args.check_decide,
-                            model=args.model, reasoning_effort=args.reasoning_effort,
-                            model_provider=args.model_provider, config_profile=args.config_profile, prompt_config=prompts,
-                            decide_timeout=DECIDE_TIMEOUT_SECONDS if args.decide_timeout is None else args.decide_timeout)
-    if args.backend == "claude-code":
+    try:
+        report = collect_report(
+            backend=args.backend, workdir=args.workdir, todo_file=args.todo_file, check_decide=args.check_decide,
+            model=args.model, reasoning_effort=args.reasoning_effort, model_provider=args.model_provider,
+            config_profile=args.config_profile, prompt_config=prompts,
+            decide_timeout=DECIDE_TIMEOUT_SECONDS if args.decide_timeout is None else args.decide_timeout,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.backend in {"claude-code", "freehand"}:
         if args.json:
             print(json.dumps(report, ensure_ascii=True, indent=2))
         else:
-            print(f"ARQUILO Doctor: {report['status']} | backend=claude-code | Claude {report.get('claude_code_version') or 'unavailable'}")
+            name = "Freehand" if args.backend == "freehand" else "Claude"
+            version = report.get(args.backend.replace("-", "_") + "_version") or "unavailable"
+            print(f"ARQUILO Doctor: {report['status']} | backend={args.backend} | {name} {version}")
             for check in report['checks']:
                 print(f"[{check['status']}] {check['name']}: {check['detail']}")
             print("Not verified: " + "; ".join(report['not_verified']))
-            print("Codex: not used. Model calls: " + str(report['model_calls']))
+            if report["decision_probe"].get("archive"):
+                print("Decide archive: " + report["decision_probe"]["archive"])
+            prefix = "Codex: not used. " if args.backend == "claude-code" else ""
+            print(prefix + "Model calls: " + str(report['model_calls']))
         return 0 if report['checks_status'] == 'PASS' else 1
     if args.json:
         print(json.dumps(report, ensure_ascii=True, indent=2))

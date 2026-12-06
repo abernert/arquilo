@@ -347,7 +347,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL or ARQUILO_CLAUDE_CODE_MODEL), CFG model, native configuration. Doctor overrides require --check-decide."
+        "description": "Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL, ARQUILO_CLAUDE_CODE_MODEL or ARQUILO_FREEHAND_MODEL), CFG model, native configuration. Doctor overrides require --check-decide."
       },
       {
         "names": [
@@ -368,7 +368,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude accepts low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide."
+        "description": "Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude and Freehand accept low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide."
       },
       {
         "names": [
@@ -378,13 +378,14 @@
         "default": "codex",
         "choices": [
           "codex",
-          "claude-code"
+          "claude-code",
+          "freehand"
         ],
         "required": false,
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Select codex (default) or claude-code for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run."
+        "description": "Select codex (default), claude-code or freehand for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run."
       },
       {
         "names": [
@@ -631,7 +632,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude accepts only none/omission; no named servers or native MCP inheritance."
+        "description": "Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude and Freehand accept only none/omission; no named servers or native MCP inheritance."
       },
       {
         "names": [
@@ -683,7 +684,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Native Codex profile name and agent hint, not a team definition. Local CFG agent can override it. Rejected for Claude."
+        "description": "Native Codex profile name and agent hint, not a team definition. Local CFG agent can override it. Accepted only for Codex."
       }
     ],
     "doctor": [
@@ -709,13 +710,14 @@
         "default": "codex",
         "choices": [
           "codex",
-          "claude-code"
+          "claude-code",
+          "freehand"
         ],
         "required": false,
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Select codex (default) or claude-code for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run."
+        "description": "Select codex (default), claude-code or freehand for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run."
       },
       {
         "names": [
@@ -780,7 +782,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL or ARQUILO_CLAUDE_CODE_MODEL), CFG model, native configuration. Doctor overrides require --check-decide."
+        "description": "Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL, ARQUILO_CLAUDE_CODE_MODEL or ARQUILO_FREEHAND_MODEL), CFG model, native configuration. Doctor overrides require --check-decide."
       },
       {
         "names": [
@@ -793,7 +795,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Existing native Codex provider for the live Doctor probe; requires --check-decide. Does not define credentials or a URL. Rejected for Claude."
+        "description": "Existing native Codex provider for the live Doctor probe; requires --check-decide. Does not define credentials or a URL. Accepted only for Codex."
       },
       {
         "names": [
@@ -806,7 +808,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Existing native Codex profile for the live Doctor probe; requires --check-decide. Tasklist run uses --agent. Rejected for Claude."
+        "description": "Existing native Codex profile for the live Doctor probe; requires --check-decide. Tasklist run uses --agent. Accepted only for Codex."
       },
       {
         "names": [
@@ -827,7 +829,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude accepts low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide."
+        "description": "Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude and Freehand accept low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide."
       },
       {
         "names": [
@@ -1063,13 +1065,14 @@
         "default": "codex",
         "choices": [
           "codex",
-          "claude-code"
+          "claude-code",
+          "freehand"
         ],
         "required": false,
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Select codex (default) or claude-code for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run."
+        "description": "Select codex (default), claude-code or freehand for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run."
       },
       {
         "names": [
@@ -1163,7 +1166,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Existing native Codex profile for standalone AutoBuild; tasklist run calls this --agent. Rejected for Claude."
+        "description": "Existing native Codex profile for standalone AutoBuild; tasklist run calls this --agent. Accepted only for Codex."
       },
       {
         "names": [
@@ -1176,7 +1179,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude accepts only none/omission; no named servers or native MCP inheritance."
+        "description": "Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude and Freehand accept only none/omission; no named servers or native MCP inheritance."
       },
       {
         "names": [
@@ -1241,7 +1244,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL or ARQUILO_CLAUDE_CODE_MODEL), CFG model, native configuration. Doctor overrides require --check-decide."
+        "description": "Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL, ARQUILO_CLAUDE_CODE_MODEL or ARQUILO_FREEHAND_MODEL), CFG model, native configuration. Doctor overrides require --check-decide."
       },
       {
         "names": [
@@ -1262,7 +1265,7 @@
         "nargs": null,
         "repeatable": false,
         "flag": false,
-        "description": "Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude accepts low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide."
+        "description": "Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude and Freehand accept low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide."
       },
       {
         "names": [

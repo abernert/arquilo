@@ -14,7 +14,7 @@ This guide explains the implementation and its trust boundaries for developers a
 <a id="system"></a>
 ## 1. System boundary and architectural intent
 
-ARQUILO is a synchronous Python controller around a selected external agent CLI: Codex by default or Claude Code for the entire run. The runtime uses the Python standard library. The controller is neither a model server nor an OS sandbox; native authentication, provider routing and tools remain responsibilities of the selected runtime and host.
+ARQUILO is a synchronous Python controller around a selected external agent CLI: Codex (default), Claude Code or Microsoft Freehand for the entire run. The runtime uses the Python standard library. The controller is neither a model server nor an OS sandbox; native authentication, provider routing and tools remain responsibilities of the selected runtime and host.
 
 ```mermaid
 flowchart TD
@@ -24,6 +24,7 @@ flowchart TD
     Loop --> Backend["Run-wide backend selection"]
     Backend --> Codex["Codex transport and CLI"]
     Backend --> Claude["Claude transport and CLI"]
+    Backend --> Freehand["Freehand transport and CLI"]
     Controller --> Publication["Optional reviewed publication"]
 ```
 
@@ -47,6 +48,7 @@ An external state directory is a logical trust boundary only when actual host pe
 | Safe local I/O | [safe_io.py](../../safe_io.py), `runtime_files.py` | Anchored/leased traversal, link/type checks, atomic creation/replacement and path validation. |
 | Backend selection/evidence | `agent_backend.py`, `agent_types.py` | Explicit run-wide backend, backend-specific model defaults and shared evidence types without provider imports. |
 | Claude boundary | `claude_transport.py`, `claude_launcher.py`, `agent_process.py`, `claude_decision.py`, `claude_doctor.py` | Native Claude stream-json, owned process I/O, structured decisions and metadata checks without Codex dispatch. |
+| Freehand boundary | `freehand_transport.py`, `freehand_boundary.py`, `freehand_decision.py` | Headless JSONL, isolated shell tools, terminal result validation and backend-specific Decide. |
 | Host process selection | [host_launcher.py](../../host_launcher.py), `codex_launcher.py`, `claude_launcher.py`, `codex_policy.py` | Trusted external executables, sanitized PATH, native/npm launch forms and policy construction. |
 | Process transport | [codex_transport.py](../../codex_transport.py), `process_tree.py` | Byte streams, event collection, terminal conditions, cancellation and cleanup. |
 | Restricted decisions | `decide.py`, `decision_request.py`, `decision_exec.py`, `decision_response.py`, `decision_archive.py` | Input/context capture, constrained options, execution policy, response validation and archives. |
@@ -163,7 +165,7 @@ This is not yet a distributed job protocol. The parent currently uses subprocess
 <a id="transport"></a>
 ## 9. Host launchers, transport and cancellation
 
-Host selection treats executable identity as controller authority. Codex/Claude/Git lookup uses absolute trusted directories outside the primary and active workspaces, checks physical targets and removes workspace/relative entries from child PATH. External symlinks back into model-writable workspaces are refused. Normal external user installations remain supported.
+Host selection treats executable identity as controller authority. Codex/Claude/Freehand/Git lookup uses absolute trusted directories outside the primary and active workspaces, checks physical targets and removes workspace/relative entries from child PATH. External symlinks back into model-writable workspaces are refused. Normal external user installations remain supported.
 
 For Windows, native executables and the specifically supported standard npm `codex.cmd` and `claude.cmd` layouts are handled. The recognized npm shim is inspected and translated to an explicit external Node executable plus the validated agent script instead of running arbitrary batch syntax. POSIX executable scripts can use external interpreters; a sanitized PATH prevents ordinary `env node` lookup from selecting a project-local interpreter. Trusted host installations are not made immutable against another host process.
 

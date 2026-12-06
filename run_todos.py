@@ -152,7 +152,7 @@ def arquilo_capabilities_payload() -> Dict[str, Any]:
         "schema_version": ARQUILO_CAPABILITIES_SCHEMA_VERSION,
         "runtime_version": ARQUILO_RUNTIME_VERSION,
         "retained_core_options": ["CFG parallel", "runtime_profile", "--git"],
-        "backends": {"default": "codex", "available": ["codex", "claude-code"], "scope": "all-phases", "fallback": False},
+        "backends": {"default": "codex", "available": list(agent_backend.BACKENDS), "scope": "all-phases", "fallback": False},
         "operator_controls": {
             "default_max_calls": DEFAULT_MAX_CALLS, "unlimited_max_calls": 0,
             "default_logs_in_workdir": False, "default_allow_todo_modifications": False,
@@ -166,6 +166,9 @@ def arquilo_capabilities_payload() -> Dict[str, Any]:
             "claude_code.mcp_selection": 0,
             "claude_code.skill_bindings": 1,
             "claude_code.prompt_config": 1,
+            "freehand.mcp_selection": 0,
+            "freehand.skill_bindings": 1,
+            "freehand.prompt_config": 1,
             "run_todos.skill_bindings": 1,
             "run_todos.breakdown": RUN_TODOS_BREAKDOWN_CONTRACT_VERSION,
             "run_todos.final_failure": RUN_TODOS_FINAL_FAILURE_CONTRACT_VERSION,
@@ -4709,7 +4712,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Fortsetzungsfaktor: maximal max-steps × max-retries Produktions-/Korrekturschritte; kein Gesamtauftrag-Replay.",
     )
     parser.add_argument("--max-calls", type=int, default=DEFAULT_MAX_CALLS,
-                        help="Codex-Ausführungsversuche je Aufgabenbaum über Neustarts, inklusive Kinder/Reviews/Decide; 0 = unbegrenzt (Standard).")
+                        help="Agenten-Ausführungsversuche je Aufgabenbaum über Neustarts, inklusive Kinder/Reviews/Decide; 0 = unbegrenzt (Standard).")
     parser.add_argument(
         "--breakdown-policy",
         choices=list(BREAKDOWN_POLICIES),
@@ -4762,19 +4765,13 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--model",
         default=None,
-        help=(
-            "Optionales Modell für AutoBuild/codex exec. Überschreibt für "
-            "diesen Lauf ~/.codex/config.toml."
-        ),
+        help="Modell für das gewählte Backend in diesem Lauf.",
     )
     parser.add_argument(
         "--reasoning-effort",
         choices=CODEX_REASONING_EFFORT_CHOICES,
         default=None,
-        help=(
-            "Optionaler reasoning effort für alle Codex-Aufrufe dieses Laufs. "
-            "Wird pro Invocation übergeben und verändert config.toml nicht."
-        ),
+        help="Reasoning Effort für das gewählte Backend in diesem Lauf.",
     )
     agent_backend.add_backend_argument(parser)
     parser.add_argument("--skip-backend-preflight", action="store_true", help="Skip the selected runtime preflight; does not select another backend.")
@@ -4822,7 +4819,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--project-id", type=validate_project_id, default=None,
                         help="Lesbare Projekt-ID fuer Logs (1-48 Zeichen); wird dauerhaft diesem Workspace/Plan zugeordnet.")
     parser.add_argument("--logs-in-workdir", action="store_true",
-                        help="Lauflogs unter <workdir>/.codex_runs/run_todos; Steuerzustand und Budgets bleiben extern.")
+                        help="Lauflogs im Workspace unter .codex_runs/run_todos (Codex) oder .arquilo_runs/run_todos (Claude Code, Freehand).")
     parser.add_argument("--allow-todo-modifications", action="store_true",
                         help="Veränderliche ToDo-Liste erlauben und Änderungen protokollieren; --stop bleibt eine Ausführungsgrenze.")
     parser.add_argument("--accept-plan-changes", action="store_true",
@@ -4988,13 +4985,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     run_codex_workspace_write_preflight(dry_run=args.dry_run, recorder=recorder,
                         model=args.model, reasoning_effort=args.reasoning_effort, prompt_config=prompts, workdir=workdir,
                         **({"mcp_disabled": True} if getattr(runner, "resource_mode", False) is True else {}))
-                elif args.backend == "claude-code" and not args.dry_run:
-                    from claude_transport import probe_cli
-                    probe = probe_cli(cwd=workdir, env=dict(os.environ), require_schema=True,
-                                      require_effort=args.reasoning_effort is not None)
+                elif args.backend != "codex" and not args.dry_run:
+                    if args.backend == "freehand":
+                        from freehand_transport import probe_cli
+                        probe = probe_cli(cwd=workdir, env=dict(os.environ))
+                    else:
+                        from claude_transport import probe_cli
+                        probe = probe_cli(cwd=workdir, env=dict(os.environ), require_schema=True,
+                                          require_effort=args.reasoning_effort is not None)
+                    label = agent_backend.BACKEND_LABELS[args.backend]
                     if probe["status"] != "PASS":
-                        raise RuntimeError(probe.get("detail", "Claude Code preflight failed"))
-                    print("[preflight] Claude Code CLI verified; no Codex and no preflight model call.")
+                        raise RuntimeError(probe.get("detail", f"{label} preflight failed"))
+                    print(f"[preflight] {label} verified locally without a model call.")
             runner.plan_authority.check()
         except (RuntimeError, ValueError, OSError) as exc:
             try:

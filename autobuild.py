@@ -37,6 +37,7 @@ import codex_transport
 import git_snapshot
 import agent_backend
 from claude_transport import run_claude_exec_json
+from freehand_transport import run_freehand_exec_json
 from host_launcher import launcher_environment, trusted_path
 from runtime_config import environment_value, transport_timeout_values
 import codex_policy
@@ -881,18 +882,21 @@ def evaluate_completion_decision(
             fallback_used=False,
         )
 
+    backend = settings.backend if settings is not None else "codex"
+    if model is None and backend == "codex":
+        model = _decision_model()
     request = completion_request(
         snapshot,
         latest_answer=latest_answer, review_findings=review_findings,
         run_id=run_id if run_id is not None else f"standalone-{uuid4().hex}",
         task_id=task_id, phase=phase, attempt_id=attempt_id,
-        model=model if model is not None else (None if settings is not None and settings.backend == "claude-code" else _decision_model()),
+        model=model,
         reasoning_effort=reasoning_effort, system_prompt=_decision_system_prompt(prompts), prompt_config=prompts)
     if pretty_log is not None:
         append(pretty_log, f"[{ts()}] [decision_input] {json.dumps(request.to_dict(), ensure_ascii=False)}\n")
     if run_semantic_decision is None:
         raise RequiredDecisionError("decision_unavailable",
-            f"Required Codex decision helper is unavailable: {_DECISION_IMPORT_ERROR or 'missing callable'}")
+            f"Required {agent_backend.BACKEND_LABELS[backend]} decision helper is unavailable: {_DECISION_IMPORT_ERROR or 'missing callable'}")
     try:
         call = run_semantic_decision(request, settings=settings)
     except DecisionInputError:
@@ -919,7 +923,7 @@ def evaluate_completion_decision(
         is_finished=selected_option == "COMPLETE",
         selected_option=selected_option,
         explanation=call.result.explanation,
-        source="claude_code" if settings is not None and settings.backend == "claude-code" else "codex_exec",
+        source=agent_backend.decision_source(backend),
         fallback_used=False,
         archive=_decision_archive_payload(call),
     )
@@ -1095,7 +1099,18 @@ def start(
                 return RunResult(process_stop_triggered=True, process_stop_details=reason)
             claim = call_budget.consume(todo_identifier or "standalone", budget_phase(stage))
             append(pretty_log, f"[{ts()}] [call_budget] {json.dumps(claim, ensure_ascii=False)}\n")
-            execute_agent = run_codex_exec_json if backend == "codex" else run_claude_exec_json
+            execute_agent = {
+                "codex": run_codex_exec_json,
+                "claude-code": run_claude_exec_json,
+                "freehand": run_freehand_exec_json,
+            }[backend]
+            transport_options = {}
+            if options.mcp is not None or options.review_mcp is not None:
+                transport_options["mcp_servers"] = options.review_mcp if effective_sandbox == "read-only" else options.mcp
+            if backend == "freehand" and stage == "review" and context.git_review is not None and git_review_token is not None:
+                transport_options["review_snapshot"] = (
+                    Path(context.git_review["directory"]) / git_review_token["candidate"] / "workspace"
+                )
             result = execute_agent(
                 prompt=prompt,
                 cwd=review_workspace if stage == "review" else workspace,
@@ -1115,8 +1130,7 @@ def start(
                 config_profile=config_profile,
                 env=child_env,
                 launcher_workspace=launcher_workspace,
-                **({"mcp_servers": (options.review_mcp if effective_sandbox == "read-only" else options.mcp)}
-                   if options.mcp is not None or options.review_mcp is not None else {}),
+                **transport_options,
             )
             reason = process_stop_requested()
             if reason:
@@ -1407,7 +1421,7 @@ def start(
                 task_snapshot=decision_snapshot, run_id=active_decision_run_id,
                 task_id=extract_todo_id(todo_identifier or "") or "standalone",
                 phase=decision_phase, attempt_id=f"{decision_attempt_id}.{attempt_runs}",
-                model=(model if backend == "claude-code" else _decision_model() or model), reasoning_effort=reasoning_effort,
+                model=(_decision_model() or model) if backend == "codex" else model, reasoning_effort=reasoning_effort,
                 settings=settings, pretty_log=pretty_log, prompt_config=prompts,
             )
         except DecisionInputError as exc:
@@ -1426,7 +1440,7 @@ def start(
                 runtime_error = run_result_error(trace, "decide")
             decision_payload = {
                 "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
-                "selected_option": None, "explanation": None, "source": "codex_exec",
+                "selected_option": None, "explanation": None, "source": agent_backend.decision_source(backend),
                 "fallback_used": False, "error": str(exc), "error_code": exc.code,
                 "archive": _decision_archive_payload(call) if call is not None else None,
             }

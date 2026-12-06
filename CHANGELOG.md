@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add Microsoft Freehand 0.1.2 as a run-wide backend for task execution, fixes, reviews and Decide. Select it with `--backend freehand`. Its Bash tool runs in a local Docker image with phase-specific workspace permissions.
+
 ## 0.10.0 — 2026-10-25 (public preview; Claude Code and reviewed Git delivery)
 
 ### Claude Code execution backend

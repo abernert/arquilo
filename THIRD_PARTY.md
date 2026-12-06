@@ -1,7 +1,7 @@
 # Third-party components and external services
 
-The runtime distribution does not vendor Codex, Node.js or third-party Python
-packages. It uses the Python standard library. Separately installed tools retain
+The runtime distribution does not vendor Codex, Claude Code, Microsoft Freehand, Docker,
+Node.js or third-party Python packages. It uses the Python standard library. Separately installed tools retain
 their own licenses, service terms and access requirements; this repository's
 Apache-2.0 license does not replace them or grant model-service access.
 

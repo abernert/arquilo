@@ -26,7 +26,7 @@ not have a separate maintenance commitment.
   atomic-write and path-integrity checks. Those checks protect controller authority;
   they are not injected into Codex, do not filter worker shell commands, and do not
   restrict ordinary project files inside the Codex workspace.
-- Codex, Claude Code and controller Git launchers must be installed outside the workspace.
+- Codex, Claude Code, Freehand and controller Git launchers must be installed outside the workspace.
   Resolution uses only absolute host PATH entries; empty, relative and
   workspace-contained entries, including aliases into the workspace, are
   excluded. Explicit launcher paths must also be absolute and external. The
@@ -127,6 +127,10 @@ behavior are not a whole-process sandbox. Event validation is an acceptance
 gate, not a pre-tool interceptor. Accepting a known built-in telemetry identity
 does not disable telemetry. See [backend permissions](docs/guides/operator-guide.en.md#backends)
 and [Claude qualification](docs/claude-code-backend.md).
+
+## Microsoft Freehand backend
+
+The Freehand CLI runs on the host and communicates with its configured model provider. ARQUILO runs its Bash tool in a local Docker container using a trusted, preinstalled image with phase-specific mounts. The tool sees a private mirror of the active session transcript. Freehand keeps authentication in its native host home. During review, the project mount is read-only. Decide blocks Bash. Shell networking follows the run's network policy. The Docker daemon, CLI installation and tool image are trusted host components. See [backend setup](docs/guides/operator-guide.en.md#backends).
 
 ## Acceptance and optional publication
 
