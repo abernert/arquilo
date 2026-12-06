@@ -1,9 +1,9 @@
 # Copyright 2026 Alexander Bernert
 # SPDX-License-Identifier: Apache-2.0
-"""Fresh, restricted Codex executions and archived decisions (1011–1013).
+"""Fresh, restricted agent executions and archived decisions (1011–1013).
 
 execute_attempt returns a technical TransportResult; execute_decision also
-validates the CLI-owned response file. Callers own the
+validates the selected backend's response file. Callers own the
 logs; the working directory is deliberately retained until explicitly cleaned
 after archiving. No credentials, global configuration or project files are read
 or copied by this module. An empty cwd is NOT an absolute read sandbox.
@@ -122,7 +122,7 @@ def execute_attempt(
     mcp_disabled: bool = False,
     launcher_workspace: Path | None = None,
 ) -> DecisionAttempt:
-    """Run a fresh non-repo attempt using the single shared Codex transport.
+    """Run a fresh non-repo attempt using the selected backend's transport.
 
     trusted_codex_home/env/launcher are host configuration, never task input.
     The temporary root must be outside the project and any Git repository.
@@ -134,9 +134,12 @@ def execute_attempt(
     if type(mcp_disabled) is not bool:
         raise ValueError("mcp_disabled must be bool")
     agent_backend.validate_options(backend, config_profile=config_profile, model_provider=model_provider, trusted_codex_home=trusted_codex_home)
-    if backend == "claude-code":
-        from claude_decision import execute_attempt as claude_attempt
-        return claude_attempt(request, project_root=project_root, env=env, raw_log=raw_log, pretty_log=pretty_log,
+    if backend in {"claude-code", "freehand"}:
+        if backend == "freehand":
+            from freehand_decision import execute_attempt as native_attempt
+        else:
+            from claude_decision import execute_attempt as native_attempt
+        return native_attempt(request, project_root=project_root, env=env, raw_log=raw_log, pretty_log=pretty_log,
             temp_root=temp_root, launcher=launcher, output_schema=output_schema, output_last_message=output_last_message,
             timeouts=timeouts, process_stop_path=process_stop_path, cancel_requested=cancel_requested,
             launcher_workspace=launcher_workspace)
@@ -206,7 +209,7 @@ def execute_attempt(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DecisionExecSettings:
-    """Explicit host settings; log_root is the common Codex log root.
+    """Explicit host settings; log_root is the selected backend's log root.
 
     max_attempts=1 disables replay; 2 permits one invalid-format repair.
     """
@@ -231,7 +234,12 @@ class DecisionExecSettings:
     def __post_init__(self) -> None:
         agent_backend.validate_options(self.backend, config_profile=self.config_profile, model_provider=self.model_provider, trusted_codex_home=self.trusted_codex_home)
         if self.launcher is None:
-            object.__setattr__(self, "launcher", "codex" if self.backend == "codex" else self.env.get("ARQUILO_CLAUDE_CODE_COMMAND", "claude"))
+            launchers = {
+                "codex": "codex",
+                "claude-code": self.env.get("ARQUILO_CLAUDE_CODE_COMMAND", "claude"),
+                "freehand": self.env.get("ARQUILO_FREEHAND_COMMAND", "freehand"),
+            }
+            object.__setattr__(self, "launcher", launchers[self.backend])
         if self.backend == "claude-code" and Path(self.launcher).name.lower() in {"codex", "codex.exe", "codex.cmd"}:
             raise ValueError("Claude Code backend cannot use the Codex launcher")
         from codex_policy import validate_config_profile, validate_model_provider
@@ -309,15 +317,19 @@ def _attempt_directory(parent: Path, number: int) -> Path:
 def execute_decision(request: DecisionRequest, *, settings: DecisionExecSettings) -> DecisionCall:
     """Archive each fresh attempt; optionally replay one invalid JSON answer.
 
-    The CLI writes response.json through --output-last-message (-o). We never
-    write that file, recover it from stdout or reuse a previous answer. Format
-    retries keep the exact same input/prompt/schema and use fresh sessions and
-    paths. Technical errors, missing/unreadable files and archive errors never
+    The selected transport supplies a fresh response file from its native
+    output contract. Only that file is validated as a decision. Format retries
+    keep the same input, prompt and schema and use fresh sessions and paths.
+    Technical errors, missing/unreadable files and archive errors never
     qualify. No ambient config/environment dump, hash, signature or log deletion.
     """
     if not isinstance(request, DecisionRequest) or not isinstance(settings, DecisionExecSettings):
         raise TypeError("Expected DecisionRequest and DecisionExecSettings")
-    prompt = request.to_prompt()
+    if settings.backend == "freehand":
+        from freehand_decision import decision_prompt
+        prompt = decision_prompt(request)
+    else:
+        prompt = request.to_prompt()
     parent = None
     try:
         parent = numbered_directory(settings.log_root, "decide")

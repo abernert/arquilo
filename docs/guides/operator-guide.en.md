@@ -5,7 +5,7 @@
 
 > **ARQUILO 0.10.0 — public preview.** This edition includes Claude Code support, state-I/O repairs, separate task acceptance and Git publication, and the consolidated handbooks. See the [release basis and remaining limits](../integration-status.md). Older release ZIPs retain their original contents.
 
-Use this handbook to configure, run, diagnose and integrate ARQUILO. Part I follows the operating workflow. Part II is the complete reference for public commands, environment settings, task directives, runtime-profile fields and prompt catalogs in this version. Follow the [User Guide](user-guide.en.md) for installation and the first run. Native Codex and Claude provider settings are separate configuration layers, not additional ARQUILO parameters.
+Use this handbook to configure, run, diagnose and integrate ARQUILO. Part I follows the operating workflow. Part II is the complete reference for public commands, environment settings, task directives, runtime-profile fields and prompt catalogs in this version. Follow the [User Guide](user-guide.en.md) for installation and the first run. Native provider settings are separate configuration layers, not additional ARQUILO parameters.
 
 ## Part I — operating procedures
 
@@ -30,14 +30,14 @@ The canonical interface is `python3 -B arquilo.py tasklist run ...`. On native W
 | Layer | Purpose | Rule to remember |
 | --- | --- | --- |
 | Native backend host configuration | Provider, endpoint, authentication, proxy/CA setup | Use the selected runtime's approved settings. Claude does not read Codex configuration or fall back to Codex. |
-| Codex profile / `--agent` | Native named model/tool profile and prompt hint | Codex only; task `CFG agent` can override the run default. Claude rejects it. This is not a team definition. |
+| Codex profile / `--agent` | Native named model/tool profile and prompt hint | Codex only; task `CFG agent` can override the run default. Claude and Freehand reject it. This is not a team definition. |
 | Run CLI / environment | Operator choices for this invocation | Rules vary by option; distinguish defaults, ceilings and permissions. |
 | Task preamble and directives | Shared project instructions and next-task settings | CFG is local to the following task; one DEFAULTS block supplies supported resource defaults. |
 | JSON runtime profile | Domain-specific instruction slots, guards and trusted preflight | CLI `--runtime-profile` wins over `ARQUILO_RUNTIME_PROFILE`. |
 | TOML prompt catalog | Built-in ARQUILO instruction wording | Operator selects once per run; no task-controlled catalog selection. |
 | Explicit skills | Captured procedure text | Instructions, not permissions or independent agents. |
 
-For models, global `--model` precedes the selected backend's environment variable (`ARQUILO_CODEX_MODEL` or `ARQUILO_CLAUDE_CODE_MODEL`); that effective global choice precedes task `CFG model`. With neither, the selected native runtime chooses its configured default. `--reasoning-effort` similarly precedes `ARQUILO_CODEX_REASONING_EFFORT` or `ARQUILO_CLAUDE_CODE_REASONING_EFFORT`. Codex model/effort variables are not translated into Claude settings. Claude accepts `low`, `medium`, `high`, `xhigh` or `max`; Codex also accepts `none` and `minimal`. Native provider/model support is still required.
+For models, global `--model` precedes the selected backend's environment variable (`ARQUILO_CODEX_MODEL`, `ARQUILO_CLAUDE_CODE_MODEL` or `ARQUILO_FREEHAND_MODEL`); that effective global choice precedes task `CFG model`. With neither, the selected native runtime chooses its configured default. `--reasoning-effort` similarly precedes `ARQUILO_CODEX_REASONING_EFFORT`, `ARQUILO_CLAUDE_CODE_REASONING_EFFORT` or `ARQUILO_FREEHAND_REASONING_EFFORT`. Each backend reads its own model and effort settings. Claude and Freehand accept `low`, `medium`, `high`, `xhigh` or `max`; Codex also accepts `none` and `minimal`. Native provider/model support is still required.
 
 A CLI MCP/skill selection is a **default and ceiling**. A descendant may narrow the set, not broaden it. Shell-network access instead requires a runner-level grant; a task can restrict an existing grant but cannot create one. These are different from a plain “last value wins” rule.
 
@@ -46,24 +46,28 @@ With no explicit resource selection, native Codex integrations can remain inheri
 <a id="backends"></a>
 ### Select the execution backend
 
-Use `--backend codex` (default) or `--backend claude-code` after `tasklist run`, `doctor`, or with standalone AutoBuild. The selection covers production, fixes, reviews, parent reviews, Decide and parallel workers. There is no task-level backend switch, mixed-backend review or automatic fallback. A dry run needs neither CLI; actual execution needs the selected CLI and its approved authentication.
+Use `--backend codex` (default), `--backend claude-code` or `--backend freehand` after `tasklist run`, `doctor`, or with standalone AutoBuild. The selection covers production, fixes, reviews, parent reviews, Decide and parallel workers. There is no task-level backend switch, mixed-backend review or automatic fallback. A dry run needs no agent CLI; actual execution needs the selected CLI and its approved authentication.
 
-| Capability | Codex | Claude Code in this version |
-| --- | --- | --- |
-| Provider/model configuration | Trusted Codex host configuration, optional native profile | Trusted Claude user/provider configuration; no Codex discovery |
-| Production/fix tools | Native Codex policy and declared sandbox | Read, Glob, Grep, Edit, Write and sandboxed Bash |
-| Review/parent review | Native read-only policy | Read, Glob, Grep; no Bash or writes |
-| Decide | Restricted Codex decision path | No task tools; native structured terminal result |
-| Named MCP services | Explicit verified selection and ceilings | Unsupported; only none/omission, both with no native MCP inheritance |
-| Explicit ARQUILO skills | Frozen SKILL.md text and hashes | Same binding contract; default roots under .agents/skills and .claude/skills, no Codex home lookup |
-| Native skills/plugins/subagents | Subject to Codex configuration and the documented selection mode | Disabled by the restricted adapter; explicitly bound text does not enable them |
-| Native profiles / `--agent` | Supported | Rejected, including task CFG agent |
-| Historical reconnect `resume-review` | Narrow evidence-validated recovery | Unsupported; no session or cross-backend recovery |
-| Windows production | Follow the native Codex setup | WSL2/Linux required; read-only native calls are a different capability |
+| Capability | Codex | Claude Code in this version | Microsoft Freehand 0.1.2 |
+| --- | --- | --- | --- |
+| Provider/model configuration | Trusted Codex host configuration, optional native profile | Trusted Claude user/provider configuration; no Codex discovery | Trusted Freehand provider settings |
+| Production/fix tools | Native Codex policy and declared sandbox | Read, Glob, Grep, Edit, Write and sandboxed Bash | Bash in a Docker container with a writable project mount |
+| Review/parent review | Native read-only policy | Read, Glob, Grep; no Bash or writes | Bash with a read-only project mount |
+| Decide | Restricted Codex decision path | No task tools; native structured terminal result | Project shell disabled. Controller validates decision JSON |
+| Named MCP services | Explicit verified selection and ceilings | Unsupported; only none/omission, both with no native MCP inheritance | Only none/omission |
+| Explicit ARQUILO skills | Frozen SKILL.md text and hashes | Same binding contract; default roots under .agents/skills and .claude/skills, no Codex home lookup | Frozen text from .agents/skills and .freehand/skills or explicit roots |
+| Native skills/plugins/subagents | Subject to Codex configuration and the documented selection mode | Disabled by the restricted adapter; explicitly bound text does not enable them | Project trust, native skills and hooks disabled |
+| Native profiles / `--agent` | Supported | Rejected, including task CFG agent | Codex profiles rejected |
+| Historical reconnect `resume-review` | Narrow evidence-validated recovery | Unsupported; no session or cross-backend recovery | Unsupported |
+| Windows production | Follow the native Codex setup | WSL2/Linux required; read-only native calls are a different capability | WSL2/Linux with local Docker access |
 
 Install the selected CLI and any required Node launcher outside all writable task workspaces, including resolved targets. Linux Claude production requires `bubblewrap`, `socat` and permission to use its native sandbox; no unsandboxed escape is provided. The Claude reviewer cannot independently rerun a shell test, so production/fix must supply the test evidence for inspection. Native file access, mandatory managed integration and provider processing remain host/provider boundaries.
 
-`--skip-backend-preflight` skips only the runner's selected-backend preflight. It does not bypass mandatory review, per-call executable/protocol checks or sandbox requirements. `--skip-codex-preflight` is a Codex-only compatibility selector and is rejected in a Claude run. `--model-provider`, native `--profile`/`--codex-profile`, `--agent` and raw `--extra-arg` overrides are not accepted for Claude. See [Claude qualification](../claude-code-backend.md) for native protocol versions and diagnostics.
+`--skip-backend-preflight` skips only the runner's selected-backend preflight. It does not bypass mandatory review, per-call executable/protocol checks or sandbox requirements. `--skip-codex-preflight` is a Codex-only compatibility selector and is rejected in Claude and Freehand runs. `--model-provider`, native `--profile`/`--codex-profile`, `--agent` and raw `--extra-arg` overrides are accepted only for Codex. See [Claude qualification](../claude-code-backend.md) for native protocol versions and diagnostics.
+
+Freehand requires a local Docker Engine and CLI 25 or newer. ARQUILO uses `--mount` with `bind-recursive=disabled` so host submounts are excluded. [Docker bind mounts](https://docs.docker.com/engine/storage/bind-mounts/#recursive-mounts)
+
+Freehand uses the local image named by `ARQUILO_FREEHAND_IMAGE` (default `python:3.11-slim`) to run Bash. Pull or build it before running the doctor. The metadata check confirms that Docker can inspect the local image. Include `/bin/bash`, a `sleep` that accepts `infinity`, and the tools and dependencies required by your tasks. Each Bash invocation sees the same mounted project, with write access during production/fixes and read access during review. Freehand uses its native host login. Use a Freehand home without native hooks, MCP servers, skills or global instruction files. If your everyday setup includes these, export `FREEHAND_HOME="$HOME/.freehand-arquilo"` and run `freehand login` in that shell before starting ARQUILO. Tool containers see the mounted project and a private copy of the active session transcript. Auth files stay on the host. For Git publication review, the controller also mounts the frozen candidate read-only. See [Freehand installation and examples](user-guide.en.md#run-with-microsoft-freehand).
 
 <a id="tasks"></a>
 ## 3. Design tasks as testable contracts
@@ -85,7 +89,7 @@ Keep an immutable clean template and a distinct working list. `--todo-template` 
 
 ### Explicit MCP selection
 
-The named-server configuration in this section applies to Codex. Claude rejects every named selection before model work; omission and explicit `none` both enable no native MCPs.
+The named-server configuration in this section applies to Codex. Claude and Freehand reject every named selection before model work; omission and explicit `none` both enable no native MCPs.
 
 A resource-controlled invocation might select `--mcp issues,docs --review-mcp docs`. The names must already exist and be enabled in trusted native Codex configuration. These are illustrative aliases, not servers installed by ARQUILO. The review set must be a subset of production. Supplying `--mcp` without `--review-mcp` defaults the review selection to none.
 
@@ -101,7 +105,7 @@ The native-discovery behavior differs by backend; explicitly bound ARQUILO text 
 
 Use `--skills procedure-name` and repeatable `--skill-dir /approved/root` to choose procedures from known roots. Each root contains skill directories with a `SKILL.md`, YAML frontmatter and a simple name. Duplicate names require disambiguation. The no-extra-dependency loader is not a general YAML configuration engine.
 
-For Codex, default lookup includes the workspace `.agents/skills`, the user's `.agents/skills` and the Codex home skills directory. Claude uses workspace/user `.agents/skills` and `.claude/skills`, without accessing Codex home. Explicit roots replace that lookup set. Selected instruction text and its hashes are captured for production, review and corrections. Referenced scripts/assets are **not** snapshotted or automatically run at binding time. Keep them stable and trusted. `--skills none` adds no explicit bindings, but does not disable native implicit discovery or normal file access.
+For Codex, default lookup includes the workspace `.agents/skills`, the user's `.agents/skills` and the Codex home skills directory. Claude uses workspace/user `.agents/skills` and `.claude/skills`, without accessing Codex home. Freehand uses workspace/user `.agents/skills` and `.freehand/skills`. Explicit roots replace that lookup set. Selected instruction text and its hashes are captured for production, review and corrections. Referenced scripts/assets are **not** snapshotted or automatically run at binding time. Keep them stable and trusted. `--skills none` adds no explicit bindings, but does not disable native implicit discovery or normal file access.
 
 A list can narrow operator-approved resources:
 
@@ -728,9 +732,9 @@ Use `python3 -B arquilo.py tasklist run OPTIONS`. The table lists every public r
 | `--max-steps` | `3` | Production/correction-step limit for AutoBuild. The task runner combines this with max-retries; mandatory reviews also use call budget. |
 | `--sandbox` | `workspace-write`; one of `workspace-write` | Explicit execution policy. The task runner only accepts workspace-write; standalone AutoBuild also accepts read-only. Mandatory review/Decide remain read-only. |
 | `--network-access` | Off | Grant shell-network access within workspace-write. A task may restrict this grant, not create it. Does not control provider, MCP or web-search traffic. |
-| `--model` | Not set | Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL or ARQUILO_CLAUDE_CODE_MODEL), CFG model, native configuration. Doctor overrides require --check-decide. |
-| `--reasoning-effort` | Not set; one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude accepts low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide. |
-| `--backend` | `codex`; one of `codex`, `claude-code` | Select codex (default) or claude-code for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run. |
+| `--model` | Not set | Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL, ARQUILO_CLAUDE_CODE_MODEL or ARQUILO_FREEHAND_MODEL), CFG model, native configuration. Doctor overrides require --check-decide. |
+| `--reasoning-effort` | Not set; one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude and Freehand accept low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide. |
+| `--backend` | `codex`; one of `codex`, `claude-code`, `freehand` | Select codex (default), claude-code or freehand for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run. |
 | `--skip-backend-preflight` | Off | Skip only the selected-backend runner preflight. Per-call executable/protocol checks, sandbox requirements and mandatory reviews remain. |
 | `--skip-codex-preflight` | Off | Skip the runner workspace-write functional probe only after that environment has been checked separately. Does not skip mandatory task reviews. |
 | `--dry-run` | Off | Lint and render planned work without model calls. Explicit --todo-template can still create the missing list. Does not certify provider permissions or Git snapshot suitability. |
@@ -749,11 +753,11 @@ Use `python3 -B arquilo.py tasklist run OPTIONS`. The table lists every public r
 | `--runtime-profile` | Not set | Load an operator-trusted JSON runtime profile. CLI precedes ARQUILO_RUNTIME_PROFILE. A real run may execute its host preflight command. |
 | `--print-capabilities` | Off | Print the core capability/contract JSON without model execution; also available through arquilo.py capabilities. |
 | `--prompt-config` | `default` | Use the complete built-in default, de or en TOML catalog, or an explicit file. Frozen for the invocation; not a task-controlled selector. |
-| `--mcp` | Not set | Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude accepts only none/omission; no named servers or native MCP inheritance. |
+| `--mcp` | Not set | Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude and Freehand accept only none/omission; no named servers or native MCP inheritance. |
 | `--review-mcp` | Not set | Subset of production MCP servers for review, or none. Explicit --mcp defaults review to none. Local read-only policy does not make remote tools read-only. |
 | `--skills` | Not set | Comma-separated skill names, or none for no explicit bindings. Instruction snapshots, not permission grants. Does not disable native implicit discovery. |
 | `--skill-dir` | Empty list; repeatable | Approved root containing skill directories with SKILL.md; repeatable. Explicit roots replace default discovery roots. |
-| `--agent` | Not set | Native Codex profile name and agent hint, not a team definition. Local CFG agent can override it. Rejected for Claude. |
+| `--agent` | Not set | Native Codex profile name and agent hint, not a team definition. Local CFG agent can override it. Accepted only for Codex. |
 
 <a id="cli-doctor"></a>
 ### `doctor`
@@ -763,15 +767,15 @@ Use `python3 -B arquilo.py doctor OPTIONS`. Model/provider/profile/effort/timeou
 | Parameter / argument | Value / default | Meaning |
 | --- | --- | --- |
 | `-h` / `--help` | Action | Show the help for this command and exit; no model call. |
-| `--backend` | `codex`; one of `codex`, `claude-code` | Select codex (default) or claude-code for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run. |
+| `--backend` | `codex`; one of `codex`, `claude-code`, `freehand` | Select codex (default), claude-code or freehand for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run. |
 | `--workdir` | Not set | Workspace. In the task runner, defaults to the task-list directory; Doctor uses the task-list directory or current directory. Use a narrow project directory, not your entire home. |
 | `--todo-file` | Not set | Working UTF-8 Markdown task list. Required for execution; not needed for help/capabilities. An existing list is resumed, not replaced. |
 | `--json` | Off | Emit the Doctor report as JSON on stdout, including failures; not a request for model-generated JSON. |
 | `--check-decide` | Off | Opt in to one live diagnostic model call after metadata checks; may incur provider charges. Default Doctor is metadata-only. |
-| `--model` | Not set | Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL or ARQUILO_CLAUDE_CODE_MODEL), CFG model, native configuration. Doctor overrides require --check-decide. |
-| `--model-provider` | Not set | Existing native Codex provider for the live Doctor probe; requires --check-decide. Does not define credentials or a URL. Rejected for Claude. |
-| `--profile` | Not set | Existing native Codex profile for the live Doctor probe; requires --check-decide. Tasklist run uses --agent. Rejected for Claude. |
-| `--reasoning-effort` | Not set; one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude accepts low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide. |
+| `--model` | Not set | Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL, ARQUILO_CLAUDE_CODE_MODEL or ARQUILO_FREEHAND_MODEL), CFG model, native configuration. Doctor overrides require --check-decide. |
+| `--model-provider` | Not set | Existing native Codex provider for the live Doctor probe; requires --check-decide. Does not define credentials or a URL. Accepted only for Codex. |
+| `--profile` | Not set | Existing native Codex profile for the live Doctor probe; requires --check-decide. Tasklist run uses --agent. Accepted only for Codex. |
+| `--reasoning-effort` | Not set; one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude and Freehand accept low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide. |
 | `--decide-timeout` | Not set | Positive finite timeout for the live Doctor probe. Effective default is 120 seconds, plus metadata/cleanup. Requires --check-decide. |
 | `--prompt-config` | `default` | Use the complete built-in default, de or en TOML catalog, or an explicit file. Frozen for the invocation; not a task-controlled selector. |
 
@@ -828,21 +832,21 @@ Use `python3 -B autobuild.py OPTIONS`. Exactly one task source (`--task` or `--t
 | Parameter / argument | Value / default | Meaning |
 | --- | --- | --- |
 | `-h` / `--help` | Action | Show the help for this command and exit; no model call. |
-| `--backend` | `codex`; one of `codex`, `claude-code` | Select codex (default) or claude-code for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run. |
+| `--backend` | `codex`; one of `codex`, `claude-code`, `freehand` | Select codex (default), claude-code or freehand for production, fixes, review, parent review and Decide. No implicit fallback or mixed-backend run. |
 | `--task` | Not set | Standalone assignment text. Supply exactly one of --task or --task-file. |
 | `--task-file` | Not set | UTF-8 file containing the standalone assignment; mutually exclusive with --task. |
 | `--workdir` | Not set | Workspace. In the task runner, defaults to the task-list directory; Doctor uses the task-list directory or current directory. Use a narrow project directory, not your entire home. |
 | `--file` | Not set | Standalone single-file mode in an isolated workspace, mutually exclusive with --workdir. Inspect the returned output path; do not assume in-place publication. |
 | `--sandbox` | `workspace-write`; one of `workspace-write`, `read-only` | Explicit execution policy. The task runner only accepts workspace-write; standalone AutoBuild also accepts read-only. Mandatory review/Decide remain read-only. |
 | `--network-access` | Off | Grant shell-network access within workspace-write. A task may restrict this grant, not create it. Does not control provider, MCP or web-search traffic. |
-| `--codex-profile` | Not set | Existing native Codex profile for standalone AutoBuild; tasklist run calls this --agent. Rejected for Claude. |
-| `--mcp` | Not set | Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude accepts only none/omission; no named servers or native MCP inheritance. |
+| `--codex-profile` | Not set | Existing native Codex profile for standalone AutoBuild; tasklist run calls this --agent. Accepted only for Codex. |
+| `--mcp` | Not set | Comma-separated explicit server selection/ceiling, or none. Codex omission inherits native configuration. Claude and Freehand accept only none/omission; no named servers or native MCP inheritance. |
 | `--review-mcp` | Not set | Subset of production MCP servers for review, or none. Explicit --mcp defaults review to none. Local read-only policy does not make remote tools read-only. |
 | `--skills` | Not set | Comma-separated skill names, or none for no explicit bindings. Instruction snapshots, not permission grants. Does not disable native implicit discovery. |
 | `--skill-dir` | Empty list; repeatable | Approved root containing skill directories with SKILL.md; repeatable. Explicit roots replace default discovery roots. |
 | `--prompt-config` | `default` | Use the complete built-in default, de or en TOML catalog, or an explicit file. Frozen for the invocation; not a task-controlled selector. |
-| `--model` | Not set | Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL or ARQUILO_CLAUDE_CODE_MODEL), CFG model, native configuration. Doctor overrides require --check-decide. |
-| `--reasoning-effort` | Not set; one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude accepts low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide. |
+| `--model` | Not set | Explicit model/deployment identifier. Task runs: CLI, selected-backend environment (ARQUILO_CODEX_MODEL, ARQUILO_CLAUDE_CODE_MODEL or ARQUILO_FREEHAND_MODEL), CFG model, native configuration. Doctor overrides require --check-decide. |
+| `--reasoning-effort` | Not set; one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | Request supported effort; provider/model support is required. CLI precedes the selected-backend environment. Claude and Freehand accept low/medium/high/xhigh/max; Codex also none/minimal. Doctor requires --check-decide. |
 | `--extra-arg` | Empty list; repeatable | Repeatable validated additional Codex argument for standalone use. Policy-changing or conflicting arguments are rejected; not a sandbox bypass. |
 | `--logfile` | Not set | Standalone readable log path; omitted paths are allocated for the run. |
 | `--rawlog` | Not set | Standalone raw event log path; raw content can contain sensitive data. |
@@ -946,23 +950,27 @@ Use the canonical commands in new scripts. `run` is a compatibility alias for `t
 <a id="environment-reference"></a>
 ## 17. Environment variables and fixed settings
 
-ARQUILO reads the following ten current configuration variables. A nonempty canonical value takes precedence over supported historical aliases; empty values do not set a default. No workspace `.env` is loaded. CLI paths and explicit options override only the documented corresponding default, not every other configuration layer.
+ARQUILO reads the following configuration variables. A nonempty canonical value takes precedence over supported historical aliases; empty values do not set a default. No workspace `.env` is loaded. CLI paths and explicit options override only the documented corresponding default, not every other configuration layer.
 
 | Variable | Default when absent | Purpose and precedence |
 | --- | --- | --- |
 | `ARQUILO_CLAUDE_CODE_COMMAND` | `claude` from approved host PATH | Trusted executable path/name, never a shell command string; resolved outside writable workspaces. |
 | `ARQUILO_CLAUDE_CODE_MODEL` | No global model override | Claude model fallback after `--model`, before task `CFG model`; no Codex model fallback. |
 | `ARQUILO_CLAUDE_CODE_REASONING_EFFORT` | No effort override | Claude effort fallback after the CLI; `low`, `medium`, `high`, `xhigh`, `max`. |
+| `ARQUILO_FREEHAND_COMMAND` | `freehand` from host PATH | Trusted host CLI name or absolute executable path. |
+| `ARQUILO_FREEHAND_MODEL` | Freehand model configuration | Model override after `--model`, before task `CFG model`. |
+| `ARQUILO_FREEHAND_REASONING_EFFORT` | Freehand effort configuration | Effort after `--reasoning-effort`. Values are `low`, `medium`, `high`, `xhigh`, `max`. |
+| `ARQUILO_FREEHAND_IMAGE` | `python:3.11-slim` | Local Docker image for model-issued Bash commands. Provide /bin/bash, sleep infinity and the project tools in this image. |
 | `ARQUILO_CODEX_MODEL` | No global model override | Fallback for task-run/AutoBuild model selection; explicit `--model` wins. The effective global value precedes `CFG model`. |
 | `ARQUILO_CODEX_REASONING_EFFORT` | No effort override | Fallback for task-run/AutoBuild effort; explicit `--reasoning-effort` wins. Same seven supported strings as the CLI. |
 | `ARQUILO_TODO_SYNTAX` | `auto` | Runner emitted task syntax; overridden by `--todo-syntax`. |
 | `ARQUILO_TODO_PREAMBLE` | `auto` | Runner preamble inclusion; overridden by `--todo-preamble`. |
 | `ARQUILO_RUNTIME_PROFILE` | No custom profile | JSON profile path; overridden by `--runtime-profile`. |
-| `ARQUILO_DECISION_MODEL` | Effective task model, otherwise native selection | Codex internal AutoBuild Decide model override, not a change to production/review model; not implicitly used for Claude. Standalone Doctor has its own explicit selectors. |
+| `ARQUILO_DECISION_MODEL` | Effective task model, otherwise native selection | Codex internal AutoBuild Decide model override, not a change to production/review model; used only by Codex. Standalone Doctor has its own explicit selectors. |
 | `ARQUILO_DECISION_SYSTEM_PROMPT` | Selected catalog's `decision_system` | Owner-authored AutoBuild decision instruction; not automatically translated. Do not use prose to override executable acceptance rules. |
-| `ARQUILO_CODEX_POST_TURN_EXIT_GRACE_SECONDS` | `120` seconds | Shared AutoBuild transport wait after a terminal turn; the historical variable name is retained for both backends. |
-| `ARQUILO_CODEX_STALL_TIMEOUT_SECONDS` | `7200` seconds | Shared AutoBuild inactivity timeout for either backend; not a complete task/run deadline. |
-| `ARQUILO_CODEX_KILL_GRACE_SECONDS` | `10` seconds | Shared AutoBuild transport shutdown grace for either backend before escalation. |
+| `ARQUILO_CODEX_POST_TURN_EXIT_GRACE_SECONDS` | `120` seconds | Shared AutoBuild transport wait after a terminal turn; the historical variable name is retained for all backends. |
+| `ARQUILO_CODEX_STALL_TIMEOUT_SECONDS` | `7200` seconds | Shared AutoBuild inactivity timeout for each backend; not a complete task/run deadline. |
+| `ARQUILO_CODEX_KILL_GRACE_SECONDS` | `10` seconds | Shared AutoBuild transport shutdown grace for each backend before escalation. |
 
 The three timeout values must be finite and nonnegative. `0` is an allowed numeric value, not a universal synonym for unlimited; consult the transport behavior before using zero. Explicit Python transport settings can supersede these values. Decide uses its own bounded settings rather than assuming these AutoBuild timeouts apply.
 

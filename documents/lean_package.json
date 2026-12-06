@@ -3,12 +3,13 @@
   "python_requires": ">=3.11",
   "runtime_dependencies": [],
   "build_dependencies": [],
-  "runtime_file_count": 90,
+  "runtime_file_count": 94,
   "external_runtime": {
     "codex_cli": "Codex CLI with the required Exec contract; verify using arquilo_doctor.py --check-decide (one model call, may incur costs); no version pin",
     "git": "Only for explicitly enabled --git functions",
     "node": "Only when using a supported npm launcher (Codex or Claude Code)",
-    "claude_code_cli": "Optional instead of Codex with --backend claude-code; native print/stream-json contract and safety options checked by doctor. No Codex installation/authentication required."
+    "claude_code_cli": "Optional instead of Codex with --backend claude-code; native print/stream-json contract and safety options checked by doctor. No Codex installation/authentication required.",
+    "freehand_cli": "Optional with --backend freehand. Install freehand-ai==0.1.2 and prepare local Docker CLI and Engine 25+ and a tool image with /bin/bash and sleep infinity on macOS, Linux or WSL2."
   },
   "runtime_files": [
     ".gitignore",
@@ -65,12 +66,16 @@
     "examples/planning_todo.md",
     "examples/python_function_todo.md",
     "execution_budget.py",
+    "freehand_boundary.py",
+    "freehand_decision.py",
+    "freehand_transport.py",
     "git_publication_cli.py",
     "git_publication_state.py",
     "git_snapshot.py",
     "host_launcher.py",
     "legacy_naming.py",
     "mcp_selection.py",
+    "native_transport.py",
     "process_tree.py",
     "project_logs.py",
     "prompt_config.py",

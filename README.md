@@ -6,7 +6,7 @@
 
 ARQUILO executes a Markdown task list in a project workspace. Each production or correction step receives a separate review against the original assignment. The controller decides whether to accept the task, correct it, break remaining work into smaller tasks or stop. Files, reviews and execution logs remain available for inspection. A model PASS is not a guarantee of factual correctness.
 
-**Runtime version: 0.10.0 — public preview.** This release adds Claude Code as an alternative execution backend, separates task acceptance from Git publication, and includes four consolidated handbooks. Codex remains the default. See the [release basis and remaining limits](docs/integration-status.md).
+**Runtime version: 0.10.0 — public preview.** The tagged release adds Claude Code as an alternative execution backend, separates task acceptance from Git publication, and includes four consolidated handbooks. Codex remains the default. See the [release basis and remaining limits](docs/integration-status.md).
 
 ## Choose a handbook
 
@@ -20,7 +20,7 @@ The handbooks are the primary instructions. The [documentation index](docs/READM
 
 ## Requirements and first check
 
-The core uses Python 3.11+ and its standard library, plus a separately installed and authenticated agent CLI. `--backend codex` is the default; `--backend claude-code` selects Claude Code for the entire run, including review and Decide, without a Codex installation or fallback. Keep the ARQUILO installation, host tools, project workspace and private state separate. Agent/Git executables and their resolved targets must lie outside model-writable workspaces. Provider/authentication settings remain with the selected runtime; do not paste credentials into a task list. Git is optional unless using Git installation/update or explicitly enabling publication.
+The core uses Python 3.11+ and its standard library, plus a separately installed and authenticated agent CLI. Choose `--backend codex` (default), `--backend claude-code` or `--backend freehand`. The selection applies to every phase, including review and Decide. Keep the ARQUILO installation, host tools, project workspace and private state separate. Agent/Git executables and their resolved targets must lie outside model-writable workspaces. Provider/authentication settings remain with the selected runtime; do not paste credentials into a task list. Git is optional unless using Git installation/update or explicitly enabling publication.
 
 From a complete checkout or extracted runtime ZIP, print the version and command help without a model call:
 
@@ -30,6 +30,18 @@ python3 -B arquilo.py tasklist run --help
 ```
 
 On native Windows, use an installed interpreter such as `py -3.11 -B .\arquilo.py`. WSL uses Linux Python and paths. Follow the [first safe preview](docs/guides/user-guide.en.md#preview) before a real run; the handbook uses disposable synthetic inputs and a finite call budget. Real model execution uses your provider arrangement and may incur usage charges.
+
+### Microsoft Freehand
+
+Install Freehand 0.1.2 and prepare the local Docker image for its Bash tool on macOS, Linux or WSL2. Start local Docker Engine and CLI 25 or newer first. Substitute your project paths in the last two commands. The doctor checks the installation locally. The task-list command runs a task and its review with your configured model.
+
+```sh
+uv tool install freehand-ai==0.1.2
+freehand login
+docker pull python:3.11-slim
+python3 -B arquilo.py doctor --backend freehand --workdir /path/to/project
+python3 -B arquilo.py tasklist run --backend freehand --workdir /path/to/project --todo-file /path/to/project/tasks.md --max-calls 12
+```
 
 ## Operating boundaries
 

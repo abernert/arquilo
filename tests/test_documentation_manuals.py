@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import documentation_reference
+from agent_backend import BACKENDS
 from prompt_config import PROMPT_PLACEHOLDERS
 from run_todos import TodoRunner
 from task_resources import RESOURCE_KEYS
@@ -67,11 +68,16 @@ class HandbookConsolidationTests(unittest.TestCase):
     def test_all_active_arquilo_environment_settings_are_documented(self):
         names = set()
         for filename in ('runtime_config.py', 'runtime_profile.py', 'autobuild.py', 'run_todos.py',
-                         'agent_backend.py', 'claude_transport.py'):
+                         'agent_backend.py', 'claude_transport.py', 'freehand_transport.py',
+                         'freehand_boundary.py'):
             tree = ast.parse((ROOT/filename).read_text(encoding='utf-8'))
             names.update(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)
                 and isinstance(n.value, str) and re.fullmatch(r'ARQUILO_[A-Z0-9_]+', n.value))
-        self.assertEqual(len(names), 13)
+        # Backend model and effort settings can be constructed from the CLI name.
+        for backend in BACKENDS:
+            prefix = backend.upper().replace('-', '_')
+            names.update({f'ARQUILO_{prefix}_MODEL', f'ARQUILO_{prefix}_REASONING_EFFORT'})
+        self.assertTrue({'ARQUILO_FREEHAND_COMMAND', 'ARQUILO_FREEHAND_IMAGE'}.issubset(names))
         for name in names:
             self.assertIn('| `'+name+'` |', self.operator)
 
@@ -107,6 +113,11 @@ class HandbookConsolidationTests(unittest.TestCase):
             self.assertIn('ARQUILO_CLAUDE_CODE_REASONING_EFFORT', text)
             self.assertIn('<!-- example: claude-doctor -->', text)
             self.assertIn('<!-- example: claude-run -->', text)
+            self.assertIn('ARQUILO_FREEHAND_MODEL', text)
+            self.assertIn('ARQUILO_FREEHAND_REASONING_EFFORT', text)
+            self.assertIn('<!-- example: freehand-setup -->', text)
+            self.assertIn('<!-- example: freehand-doctor -->', text)
+            self.assertIn('<!-- example: freehand-run -->', text)
             self.assertIn('<!-- example: model-and-effort -->', text)
             self.assertIn('YOUR_MODEL_ID', text)
 

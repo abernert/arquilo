@@ -63,7 +63,10 @@
     "stop-posix",
     "model-and-effort",
     "claude-doctor",
-    "claude-run"
+    "claude-run",
+    "freehand-setup",
+    "freehand-doctor",
+    "freehand-run"
   ],
   "synthetic_examples": [
     "examples/minimal_todo.md",

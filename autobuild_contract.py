@@ -295,7 +295,7 @@ def validate_result(payload: Any, *, process_exit_code: int | None = None) -> di
             needs_decision = needs_decision or raw_review.get("source_format") == "text_legacy"
         if needs_decision:
             decision = payload.get("decision")
-            expected_source = "claude_code" if backend == "claude-code" else "codex_exec"
+            expected_source = agent_backend.decision_source(backend)
             if (not isinstance(decision, dict) or decision.get("selected_option") != "COMPLETE"
                     or decision.get("source") != expected_source or decision.get("error") is not None
                     or decision.get("fallback_used") is not False):
